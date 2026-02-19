@@ -6,6 +6,7 @@ import type { OpenClawApp } from "./app.ts";
 import { abortChatRun, loadChatHistory, sendChatMessage } from "./controllers/chat.ts";
 import { loadSessions } from "./controllers/sessions.ts";
 import type { GatewayHelloOk } from "./gateway.ts";
+import { isGiphyCommand, resolveGiphyCommand } from "./giphy.ts";
 import { normalizeBasePath } from "./navigation.ts";
 import type { ChatAttachment, ChatQueueItem } from "./ui-types.ts";
 import { generateUUID } from "./uuid.ts";
@@ -177,6 +178,21 @@ export async function handleSendChat(
 
   if (isChatStopCommand(message)) {
     await handleAbortChat(host);
+    return;
+  }
+
+  // /giphy and /gif support
+  if (isGiphyCommand(message)) {
+    if (messageOverride == null) {
+      host.chatMessage = "";
+      host.chatAttachments = [];
+    }
+    const gifMarkdown = await resolveGiphyCommand(message);
+    if (gifMarkdown) {
+      await sendChatMessageNow(host, gifMarkdown, { refreshSessions: false });
+    } else {
+      await sendChatMessageNow(host, `${message}\n_(no GIFs found)_`, { refreshSessions: false });
+    }
     return;
   }
 
